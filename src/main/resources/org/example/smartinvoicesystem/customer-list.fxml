@@ -14,11 +14,13 @@
         <Label layoutX="280" layoutY="10" style="-fx-font-size: 20px;" text="Customer List" />
 
         <!-- Client Table -->
-        <TableView fx:id="customerTable" layoutX="50" layoutY="50" prefHeight="200" prefWidth="650">
+        <TableView fx:id="customerTable" layoutX="50" layoutY="50" prefHeight="200" prefWidth="650.0">
             <columns>
                 <TableColumn fx:id="idColumn" prefWidth="100" text="ID" />
                 <TableColumn fx:id="nameColumn" prefWidth="300" text="Name" />
-                <TableColumn fx:id="costColumn" prefWidth="250" text="Phone" />
+                <TableColumn fx:id="phoneColumn" prefWidth="250" text="Phone" />
+<!--                <TableColumn fx:id="createInvoiceDateColum" prefWidth="250" text="Create Invoice Date" />-->
+<!--                <TableColumn fx:id="showInvoiceColum" prefWidth="250" text="Show Invoice" />-->
             </columns>
         </TableView>
 
@@ -27,7 +29,7 @@
         <TextField fx:id="nameField" layoutX="100" layoutY="265" prefWidth="200" />
 
         <Label layoutX="320" layoutY="270" text="Phone:" />
-        <TextField fx:id="costField" layoutX="380" layoutY="265" prefWidth="200" />
+        <TextField fx:id="phoneField" layoutX="380" layoutY="265" prefWidth="200" />
 
         <Button layoutX="600" layoutY="265" onAction="#handleAddCustomer" text="Add Client" />
 
@@ -43,7 +45,10 @@
             <columns>
                 <TableColumn fx:id="searchIdColumn" prefWidth="100" text="ID" />
                 <TableColumn fx:id="searchNameColumn" prefWidth="300" text="Name" />
-                <TableColumn fx:id="searchCostColumn" prefWidth="250" text="Phone" />
+                <TableColumn fx:id="searchPhoneColumn" prefWidth="250" text="Phone" />
+<!--                <TableColumn fx:id="searchCreateInvoiceDateColum" prefWidth="250" text="Create Invoice Date" />-->
+<!--                <TableColumn fx:id="searchShowInvoiceColumn" prefWidth="250" text="Show Invoice" />-->
+
             </columns>
         </TableView>
 

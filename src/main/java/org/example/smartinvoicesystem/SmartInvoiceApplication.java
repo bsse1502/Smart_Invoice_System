@@ -11,6 +11,7 @@ import javafx.stage.Stage;
 import java.io.IOException;
 
 public class SmartInvoiceApplication extends Application {
+
     @Override
     public void start(Stage stage) throws IOException {
         FXMLLoader fxmlLoader = new FXMLLoader(SmartInvoiceApplication.class.getResource("home-view.fxml"));
@@ -21,7 +22,8 @@ public class SmartInvoiceApplication extends Application {
     }
 
     public static void main(String[] args) {
-
+//        CreateDatabaseTable.createTables();
+//        InsertDummyData.insertData();
         launch();
     }
 }

@@ -16,6 +16,7 @@ module org.example.smartinvoicesystem {
     requires org.kordamp.bootstrapfx.core;
     requires eu.hansolo.tilesfx;
     requires com.almasb.fxgl.all;
+    requires com.github.librepdf.openpdf;
 
     // Open packages that contain FXML controllers or bound models
     opens org.example.smartinvoicesystem to javafx.fxml;
@@ -26,6 +27,5 @@ module org.example.smartinvoicesystem {
     exports org.example.smartinvoicesystem;
     exports org.example.smartinvoicesystem.controller;
     exports org.example.smartinvoicesystem.models;
-
 
 }

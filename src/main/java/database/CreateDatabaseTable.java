@@ -34,9 +34,14 @@ public class CreateDatabaseTable {
                 quantity INTEGER DEFAULT 0,
                 tax REAL DEFAULT 0,
                 discount REAL DEFAULT 0,
-                category TEXT
+                category TEXT,
+                buy_price REAL,
+                adding_date TEXT,
+                expire_date TEXT
             );
         """;
+
+
 
         String createInvoiceTable = """
             CREATE TABLE IF NOT EXISTS invoices (
@@ -71,7 +76,7 @@ public class CreateDatabaseTable {
             );
         """;
 
-        try (Connection conn = ConnectDB.getConnection();
+        try (Connection conn = ConnectDB.getInstance().getConnection();
              Statement stmt = conn.createStatement()) {
 
             stmt.execute(createUserTable);
@@ -80,6 +85,9 @@ public class CreateDatabaseTable {
             stmt.execute(createInvoiceTable);
             stmt.execute(createInvoiceItemsTable);
             stmt.execute(createEmployeeTable); // ✅ New employee table added
+
+
+                  // Date added
 
             System.out.println("All tables created successfully.");
 

@@ -1,7 +1,9 @@
 package org.example.smartinvoicesystem.controller;
 
+import com.lowagie.text.DocumentException;
 import javafx.beans.property.*;
 import javafx.collections.*;
+import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.*;
@@ -14,6 +16,7 @@ import org.example.smartinvoicesystem.models.draft.DraftMemento;
 import java.io.IOException;
 import java.sql.*;
 import java.time.LocalDate;
+import java.util.Optional;
 
 public class InvoiceController {
 
@@ -59,7 +62,7 @@ public class InvoiceController {
     }
 
     private void loadComboBoxData(String table, ComboBox<String> comboBox) {
-        try (Connection conn = ConnectDB.getConnection();
+        try (Connection conn = ConnectDB.getInstance().getConnection();
              PreparedStatement stmt = conn.prepareStatement("SELECT id FROM " + table);
              ResultSet rs = stmt.executeQuery()) {
 
@@ -79,7 +82,7 @@ public class InvoiceController {
         String selectedClientId = clientIdField.getValue();
         if (!isValidString(selectedClientId)) return;
 
-        try (Connection conn = ConnectDB.getConnection();
+        try (Connection conn = ConnectDB.getInstance().getConnection();
              PreparedStatement stmt = conn.prepareStatement("SELECT name, phone FROM clients WHERE id = ?")) {
             stmt.setInt(1, Integer.parseInt(selectedClientId));
             ResultSet rs = stmt.executeQuery();
@@ -111,7 +114,7 @@ public class InvoiceController {
             return;
         }
 
-        try (Connection conn = ConnectDB.getConnection()) {
+        try (Connection conn = ConnectDB.getInstance().getConnection()) {
             // Check if customer already exists
             String checkSql = "SELECT id FROM clients WHERE name = ? AND phone = ?";
             try (PreparedStatement checkStmt = conn.prepareStatement(checkSql)) {
@@ -163,7 +166,7 @@ public class InvoiceController {
         String productId = productIdField.getValue();
         if (!isValidString(productId)) return;
 
-        try (Connection conn = ConnectDB.getConnection();
+        try (Connection conn = ConnectDB.getInstance().getConnection();
              PreparedStatement stmt = conn.prepareStatement("SELECT price FROM products WHERE id = ?")) {
 
             stmt.setInt(1, Integer.parseInt(productId));
@@ -210,7 +213,7 @@ public class InvoiceController {
 
         // Check available quantity from database
         String quantityQuery = "SELECT quantity FROM products WHERE id = ?";
-        try (Connection conn = ConnectDB.getConnection();
+        try (Connection conn = ConnectDB.getInstance().getConnection();
              PreparedStatement stmt = conn.prepareStatement(quantityQuery)) {
 
             stmt.setInt(1, productId);
@@ -254,14 +257,24 @@ public class InvoiceController {
     }
 
     @FXML
-    private void onCreateInvoice() {
-        String clientIdStr = clientIdField.getValue();
-        String userIdStr = userIdField.getValue();
-        String totalStr = totalField.getText();
+    private void onCreateInvoice(ActionEvent event) {
+        // Step 1: Get field values
+        String clientIdStr = clientIdField.getValue() != null ? clientIdField.getValue().toString() : "";
+        String userIdStr = userIdField.getValue() != null ? userIdField.getValue().toString() : "";
+        String totalStr = totalField.getText() != null ? totalField.getText() : "";
 
-        if (!isValidString(clientIdStr) || !isValidString(userIdStr) || !isValidString(totalStr)) {
+        if (clientIdStr.isEmpty() || userIdStr.isEmpty() || totalStr.isEmpty()) {
             statusLabel.setText("Please fill client, user, and total fields.");
             return;
+        }
+
+        // Step 2: Optional: confirm adding customer
+        Alert addCustomerAlert = new Alert(Alert.AlertType.CONFIRMATION);
+        addCustomerAlert.setTitle("Add Customer");
+        addCustomerAlert.setHeaderText("Do you want to add this customer?");
+        addCustomerAlert.setContentText("Click YES to add customer, NO to skip.");
+        if (addCustomerAlert.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) {
+            addCustomerToDatabase(clientIdStr);
         }
 
         try {
@@ -272,33 +285,58 @@ public class InvoiceController {
             String sqlInvoice = "INSERT INTO invoices (client_id, user_id, invoice_date, total, payment_status) VALUES (?, ?, ?, ?, ?)";
             String sqlItem = "INSERT INTO invoice_items (invoice_id, product_id, quantity, per_unit_price) VALUES (?, ?, ?, ?)";
 
-            try (Connection conn = ConnectDB.getConnection();
+            try (Connection conn = ConnectDB.getInstance().getConnection();
                  PreparedStatement invoiceStmt = conn.prepareStatement(sqlInvoice, Statement.RETURN_GENERATED_KEYS)) {
 
+                // Step 3: Insert invoice
                 invoiceStmt.setInt(1, clientId);
                 invoiceStmt.setInt(2, userId);
-                invoiceStmt.setString(3, dateField.getText());
+                invoiceStmt.setString(3, dateField.getText()); // Date type হলে conversion করতে হবে
                 invoiceStmt.setDouble(4, total);
                 invoiceStmt.setString(5, paymentStatusBox.getValue());
-
                 int rows = invoiceStmt.executeUpdate();
                 if (rows == 0) throw new SQLException("Invoice creation failed.");
 
+                // Step 4: Get generated invoice ID
                 ResultSet keys = invoiceStmt.getGeneratedKeys();
                 if (keys.next()) {
                     int invoiceId = keys.getInt(1);
 
-                    try (PreparedStatement itemStmt = conn.prepareStatement(sqlItem)) {
-                        for (Item item : items) {
-                            itemStmt.setInt(1, invoiceId);
-                            itemStmt.setInt(2, item.getProductId());
-                            itemStmt.setInt(3, item.getQuantity());
-                            itemStmt.setDouble(4, item.getUnitPrice());
-                            itemStmt.addBatch();
+                    // Step 5: Insert items
+                    if (!items.isEmpty()) {
+                        try (PreparedStatement itemStmt = conn.prepareStatement(sqlItem)) {
+                            for (Item item : items) {
+                                itemStmt.setInt(1, invoiceId);
+                                itemStmt.setInt(2, item.getProductId());
+                                itemStmt.setInt(3, item.getQuantity());
+                                itemStmt.setDouble(4, item.getUnitPrice());
+                                itemStmt.addBatch();
+                            }
+                            itemStmt.executeBatch();
                         }
-                        itemStmt.executeBatch();
                     }
 
+                    // Step 6: Optional: download, print, email
+                    Alert downloadAlert = new Alert(Alert.AlertType.CONFIRMATION);
+                    downloadAlert.setTitle("Invoice Actions");
+                    downloadAlert.setHeaderText("Invoice created successfully!");
+                    downloadAlert.setContentText("Choose an action for the invoice:");
+
+                    ButtonType downloadBtn = new ButtonType("Download");
+                    ButtonType printBtn = new ButtonType("Print");
+                    ButtonType emailBtn = new ButtonType("Email");
+                    ButtonType cancelBtn = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
+
+                    downloadAlert.getButtonTypes().setAll(downloadBtn, printBtn, emailBtn, cancelBtn);
+
+                    Optional<ButtonType> result = downloadAlert.showAndWait();
+                    if (result.isPresent()) {
+                        if (result.get() == downloadBtn) downloadInvoice(invoiceId);
+                        else if (result.get() == printBtn) printInvoice(invoiceId);
+                        else if (result.get() == emailBtn) emailInvoice(invoiceId);
+                    }
+
+                    // Step 7: Clear UI
                     statusLabel.setText("Invoice created!");
                     items.clear();
                     itemTable.refresh();
@@ -314,6 +352,33 @@ public class InvoiceController {
             e.printStackTrace();
         }
     }
+
+    // Add customer helper
+    private void addCustomerToDatabase(String clientIdStr) {
+        try (Connection conn = ConnectDB.getInstance().getConnection();
+             PreparedStatement stmt = conn.prepareStatement("INSERT OR IGNORE INTO clients (id) VALUES (?)")) {
+            stmt.setInt(1, Integer.parseInt(clientIdStr.trim()));
+            stmt.executeUpdate();
+        } catch (SQLException e) {
+            System.out.println("Error adding customer: " + e.getMessage());
+        }
+    }
+
+    // Placeholder methods
+    private void downloadInvoice(int invoiceId) {
+        System.out.println("Downloading invoice with ID: " + invoiceId);
+    }
+
+    private void printInvoice(int invoiceId) {
+        System.out.println("Printing invoice with ID: " + invoiceId);
+    }
+
+    private void emailInvoice(int invoiceId) {
+        System.out.println("Emailing invoice with ID: " + invoiceId);
+    }
+
+
+
 
     @FXML
     private void handleSaveDraft() {

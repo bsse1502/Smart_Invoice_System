@@ -72,7 +72,7 @@ public class AdminController implements Initializable {
             LIMIT 10;
         """;
 
-        try (Connection conn = ConnectDB.getConnection();
+        try (Connection conn = ConnectDB.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
 
@@ -106,7 +106,7 @@ public class AdminController implements Initializable {
             LIMIT 5;
         """;
 
-        try (Connection conn = ConnectDB.getConnection();
+        try (Connection conn = ConnectDB.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
 
@@ -150,10 +150,14 @@ public class AdminController implements Initializable {
     private void loadScene(ActionEvent event, String fxmlFile, String title) {
         try {
             FXMLLoader loader = new FXMLLoader(SmartInvoiceApplication.class.getResource(fxmlFile));
-            Scene scene = new Scene(loader.load(), 1000, 600);
+            Parent root = loader.load();   // load FXML into a Parent
+            Scene scene = new Scene(root, 1000, 600);
+
             Stage stage = (Stage) ((Node) event.getSource()).getScene().getWindow();
             stage.setTitle(title);
             stage.setScene(scene);
+            stage.centerOnScreen();   // optional: center window
+            stage.setResizable(true); // optional: allow resizing
             stage.show();
         } catch (IOException e) {
             System.err.println("Error loading " + fxmlFile + ": " + e.getMessage());

@@ -3,12 +3,13 @@ package database;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.Random;
 
 public class InsertDummyData {
 
     public static void insertData() {
-        try (Connection conn = ConnectDB.getConnection()) {
+        try (Connection conn = ConnectDB.getInstance().getConnection()) {
 
             // Insert Users
             // Insert Users (2 Admins, 3 Employees)
@@ -52,18 +53,24 @@ public class InsertDummyData {
             }
 
             // Insert Products
-            String productSQL = "INSERT INTO products (name, price, tax, discount, category) VALUES (?, ?, ?, ?, ?)";
+            String productSQL = "INSERT INTO products (name, price, quantity, tax, discount, category, buy_price, adding_date, expire_date) " +
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
             try (PreparedStatement pstmt = conn.prepareStatement(productSQL)) {
                 for (int i = 1; i <= 5; i++) {
                     pstmt.setString(1, "Product " + i);
-                    pstmt.setDouble(2, 100.0 + i * 10); // base price
-                    pstmt.setDouble(3, 5.0);             // 5% tax
-                    pstmt.setDouble(4, 2.0);             // 2% discount
-                    pstmt.setString(5, (i % 2 == 0) ? "Electronics" : "Groceries"); // example category
+                    pstmt.setDouble(2, 100.0 + i * 10);          // selling price
+                    pstmt.setInt(3, 10 + i);                     // quantity
+                    pstmt.setDouble(4, 5.0);                     // tax
+                    pstmt.setDouble(5, 2.0);                     // discount
+                    pstmt.setString(6, (i % 2 == 0) ? "Electronics" : "Groceries"); // category
+                    pstmt.setDouble(7, 80.0 + i * 8);            // buy_price
+                    pstmt.setString(8, LocalDate.now().toString());                  // adding_date
+                    pstmt.setString(9, LocalDate.now().plusYears(1).toString());     // expire_date
                     pstmt.executeUpdate();
                 }
             }
+
 
 
             // Insert Invoices

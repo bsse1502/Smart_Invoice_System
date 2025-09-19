@@ -16,102 +16,103 @@ import org.example.smartinvoicesystem.models.Product;
 
 import java.io.IOException;
 import java.sql.*;
+import java.time.LocalDate;
 
 public class ProductController {
-    @FXML
-    private TableColumn<Product, String> nameColumn;
-    @FXML
-    private TableColumn<Product, Double> priceColumn;
-    @FXML
-    private TableColumn<Product, Integer> quantityColumn;
-    @FXML
-    private TableColumn<Product, String> categoryColumn;
 
-    @FXML
-    private TableView<Product> productTable;
+    @FXML private TableColumn<Product, String> nameColumn;
+    @FXML private TableColumn<Product, Double> priceColumn;
+    @FXML private TableColumn<Product, Double> buyPriceColumn;
+    @FXML private TableColumn<Product, Integer> quantityColumn;
+    @FXML private TableColumn<Product, String> categoryColumn;
+    @FXML private TableColumn<Product, LocalDate> addingDateColumn;
+    @FXML private TableColumn<Product, LocalDate> expireDateColumn;
 
-    @FXML
-    private TextField productNameField;
-    @FXML
-    private TextField priceField;
-    @FXML
-    private TextField quantityField;
-    @FXML
-    private TextField categoryField;
+    @FXML private TableView<Product> productTable;
 
-    // Newly added for search and buttons
-    @FXML
-    private TextField searchNameField;
-    @FXML
-    private TextField searchCategoryField;
+    @FXML private TextField productNameField;
+    @FXML private TextField priceField;
+    @FXML private TextField buyPriceField;
+    @FXML private TextField quantityField;
+    @FXML private TextField taxField;
+    @FXML private TextField discountField;
+    @FXML private TextField categoryField;
+    @FXML private DatePicker addingDatePicker;
+    @FXML private DatePicker expireDatePicker;
 
-    @FXML
-    private Button searchButton;
-    @FXML
-    private Button resetButton;
-    @FXML
-    private Button updateButton;
-    @FXML
-    private Button deleteButton;
-    @FXML
-    private Button clearButton;
-    @FXML
-    private Button addButton;
+    // Search fields
+    @FXML private TextField searchNameField;
+    @FXML private TextField searchCategoryField;
+
+    @FXML private Button searchButton;
+    @FXML private Button resetButton;
+    @FXML private Button updateButton;
+    @FXML private Button deleteButton;
+    @FXML private Button clearButton;
+    @FXML private Button addButton;
 
     // Called automatically when FXML loads
     public void initialize() {
         nameColumn.setCellValueFactory(new PropertyValueFactory<>("name"));
         priceColumn.setCellValueFactory(new PropertyValueFactory<>("price"));
+        buyPriceColumn.setCellValueFactory(new PropertyValueFactory<>("buyPrice"));
         quantityColumn.setCellValueFactory(new PropertyValueFactory<>("quantity"));
         categoryColumn.setCellValueFactory(new PropertyValueFactory<>("category"));
+        addingDateColumn.setCellValueFactory(new PropertyValueFactory<>("addingDate"));
+        expireDateColumn.setCellValueFactory(new PropertyValueFactory<>("expireDate"));
 
         loadProductsFromDatabase();
 
-        // Initial button states
         updateButton.setDisable(true);
         deleteButton.setDisable(true);
-        addButton.setDisable(false);
 
-        // Listen for table row selection to fill form
+        // Listen for row selection
         productTable.getSelectionModel().selectedItemProperty().addListener((obs, oldSelection, newSelection) -> {
             if (newSelection != null) {
                 productNameField.setText(newSelection.getName());
                 priceField.setText(String.valueOf(newSelection.getPrice()));
+                buyPriceField.setText(String.valueOf(newSelection.getBuyPrice()));
                 quantityField.setText(String.valueOf(newSelection.getQuantity()));
+                taxField.setText(String.valueOf(newSelection.getTax()));
+                discountField.setText(String.valueOf(newSelection.getDiscount()));
                 categoryField.setText(newSelection.getCategory());
+                addingDatePicker.setValue(newSelection.getAddingDate());
+                expireDatePicker.setValue(newSelection.getExpireDate());
 
-                // Enable update & delete when selecting a row
                 updateButton.setDisable(false);
                 deleteButton.setDisable(false);
-
-                // Disable add button (because product already exists)
                 addButton.setDisable(true);
             } else {
-                // No selection, disable update/delete and enable add
-                updateButton.setDisable(true);
-                deleteButton.setDisable(true);
-                addButton.setDisable(false);
+                onClearButton(null);
             }
         });
     }
 
     private void loadProductsFromDatabase() {
         ObservableList<Product> productList = FXCollections.observableArrayList();
-
         String query = "SELECT * FROM products";
 
-        try (Connection conn = ConnectDB.getConnection();
+        try (Connection conn = ConnectDB.getInstance().getConnection();
              Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery(query)) {
 
             while (rs.next()) {
+                int id = rs.getInt("id");
                 String name = rs.getString("name");
                 double price = rs.getDouble("price");
+                double buyPrice = rs.getDouble("buy_price");
                 int quantity = rs.getInt("quantity");
+                double tax = rs.getDouble("tax");
+                double discount = rs.getDouble("discount");
                 String category = rs.getString("category");
 
-                Product product = new Product(name, price, quantity, category);
-                productList.add(product);
+                String addingDateStr = rs.getString("adding_date");
+                LocalDate addingDate = (addingDateStr != null) ? LocalDate.parse(addingDateStr) : null;
+
+                String expireDateStr = rs.getString("expire_date");
+                LocalDate expireDate = (expireDateStr != null) ? LocalDate.parse(expireDateStr) : null;
+
+                productList.add(new Product(id, name, price, buyPrice, quantity, tax, discount, category, addingDate, expireDate));
             }
 
             productTable.setItems(productList);
@@ -123,81 +124,65 @@ public class ProductController {
 
     @FXML
     public void onAddButton() {
-        String productName = productNameField.getText().trim();
-        String productPrice = priceField.getText().trim();
-        String productQuantity = quantityField.getText().trim();
-        String category = categoryField.getText().trim();
+        try (Connection conn = ConnectDB.getInstance().getConnection()) {
+            String insertSql = """
+                INSERT INTO products (name, price, buy_price, quantity, tax, discount, category, adding_date, expire_date)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """;
+            try (PreparedStatement pstmt = conn.prepareStatement(insertSql)) {
+                pstmt.setString(1, productNameField.getText());
+                pstmt.setDouble(2, Double.parseDouble(priceField.getText()));
+                pstmt.setDouble(3, Double.parseDouble(buyPriceField.getText()));
+                pstmt.setInt(4, Integer.parseInt(quantityField.getText()));
+                pstmt.setDouble(5, Double.parseDouble(taxField.getText()));
+                pstmt.setDouble(6, Double.parseDouble(discountField.getText()));
+                pstmt.setString(7, categoryField.getText());
+                pstmt.setString(8, addingDatePicker.getValue() != null ? addingDatePicker.getValue().toString() : null);
+                pstmt.setString(9, expireDatePicker.getValue() != null ? expireDatePicker.getValue().toString() : null);
 
-        if (productName.isEmpty() || productPrice.isEmpty() || productQuantity.isEmpty() || category.isEmpty()) {
-            System.out.println("Please fill in all fields.");
-            return;
-        }
-
-        try {
-            double price = Double.parseDouble(productPrice);
-            int quantity = Integer.parseInt(productQuantity);
-
-            try (Connection conn = ConnectDB.getConnection()) {
-                // Step 1: Check if product with same name already exists
-                String checkSql = "SELECT COUNT(*) FROM products WHERE name = ?";
-                try (PreparedStatement checkStmt = conn.prepareStatement(checkSql)) {
-                    checkStmt.setString(1, productName);
-                    ResultSet rs = checkStmt.executeQuery();
-
-                    if (rs.next() && rs.getInt(1) > 0) {
-                        System.out.println("Product with this name already exists.");
-                        return;
-                    }
-                }
-
-                // Step 2: Insert if not exists
-                String insertSql = "INSERT INTO products (name, price, quantity, category) VALUES (?, ?, ?, ?)";
-                try (PreparedStatement insertStmt = conn.prepareStatement(insertSql)) {
-                    insertStmt.setString(1, productName);
-                    insertStmt.setDouble(2, price);
-                    insertStmt.setInt(3, quantity);
-                    insertStmt.setString(4, category);
-                    insertStmt.executeUpdate();
-
-                    System.out.println("New product added successfully.");
-                }
+                pstmt.executeUpdate();
+                System.out.println("New product added successfully.");
             }
-
-        } catch (NumberFormatException e) {
-            System.out.println("Invalid number format: " + e.getMessage());
-        } catch (SQLException e) {
-            System.out.println("Database error: " + e.getMessage());
+        } catch (SQLException | NumberFormatException e) {
+            System.out.println("Error adding product: " + e.getMessage());
         } finally {
             loadProductsFromDatabase();
-            clearFormFields();
+            onClearButton(null);
         }
     }
 
-    // Search button action
     @FXML
     public void onSearchButton() {
         String name = searchNameField.getText().trim();
         String category = searchCategoryField.getText().trim();
 
         ObservableList<Product> filteredList = FXCollections.observableArrayList();
-
         String sql = "SELECT * FROM products WHERE name LIKE ? AND category LIKE ?";
 
-        try (Connection conn = ConnectDB.getConnection();
+        try (Connection conn = ConnectDB.getInstance().getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
 
             pstmt.setString(1, "%" + name + "%");
             pstmt.setString(2, "%" + category + "%");
 
             ResultSet rs = pstmt.executeQuery();
-
             while (rs.next()) {
+                int id = rs.getInt("id");
                 String pname = rs.getString("name");
                 double price = rs.getDouble("price");
+                double buyPrice = rs.getDouble("buy_price");
                 int quantity = rs.getInt("quantity");
+                double tax = rs.getDouble("tax");
+                double discount = rs.getDouble("discount");
                 String pcategory = rs.getString("category");
 
-                filteredList.add(new Product(pname, price, quantity, pcategory));
+                String addingDateStr = rs.getString("adding_date");
+                LocalDate addingDate = (addingDateStr != null) ? LocalDate.parse(addingDateStr) : null;
+
+                String expireDateStr = rs.getString("expire_date");
+                LocalDate expireDate = (expireDateStr != null) ? LocalDate.parse(expireDateStr) : null;
+
+                filteredList.add(new Product(id, pname, price, buyPrice, quantity, tax, discount, pcategory, addingDate, expireDate));
             }
 
             productTable.setItems(filteredList);
@@ -207,7 +192,6 @@ public class ProductController {
         }
     }
 
-    // Reset search fields and reload table
     @FXML
     public void onResetButton() {
         searchNameField.clear();
@@ -215,88 +199,56 @@ public class ProductController {
         loadProductsFromDatabase();
     }
 
-    // Clear form fields
-    @FXML
-    public void onClearButton() {
-        clearFormFields();
-    }
-
     @FXML
     public void onUpdateButton() {
         Product selectedProduct = productTable.getSelectionModel().getSelectedItem();
-        if (selectedProduct == null) {
-            System.out.println("Please select a product to update");
-            return;
-        }
+        if (selectedProduct == null) return;
 
-        String productName = productNameField.getText();
-        String productPrice = priceField.getText();
-        String productQuantity = quantityField.getText();
-        String category = categoryField.getText();
+        try (Connection conn = ConnectDB.getInstance().getConnection()) {
+            String sql = """
+                UPDATE products SET name = ?, price = ?, buy_price = ?, quantity = ?, tax = ?, discount = ?,
+                                    category = ?, adding_date = ?, expire_date = ? WHERE id = ?
+                """;
+            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+                pstmt.setString(1, productNameField.getText());
+                pstmt.setDouble(2, Double.parseDouble(priceField.getText()));
+                pstmt.setDouble(3, Double.parseDouble(buyPriceField.getText()));
+                pstmt.setInt(4, Integer.parseInt(quantityField.getText()));
+                pstmt.setDouble(5, Double.parseDouble(taxField.getText()));
+                pstmt.setDouble(6, Double.parseDouble(discountField.getText()));
+                pstmt.setString(7, categoryField.getText());
+                pstmt.setString(8, addingDatePicker.getValue() != null ? addingDatePicker.getValue().toString() : null);
+                pstmt.setString(9, expireDatePicker.getValue() != null ? expireDatePicker.getValue().toString() : null);
+                pstmt.setInt(10, selectedProduct.getId());
 
-        if (productName.isEmpty() || productPrice.isEmpty() || productQuantity.isEmpty() || category.isEmpty()) {
-            System.out.println("Please fill in all fields");
-            return;
-        }
-
-        try {
-            double price = Double.parseDouble(productPrice);
-            int quantity = Integer.parseInt(productQuantity);
-
-            String sql = "UPDATE products SET name = ?, price = ?, quantity = ?, category = ? WHERE name = ?";
-
-            try (Connection conn = ConnectDB.getConnection();
-                 PreparedStatement pstmt = conn.prepareStatement(sql)) {
-
-                pstmt.setString(1, productName);
-                pstmt.setDouble(2, price);
-                pstmt.setInt(3, quantity);
-                pstmt.setString(4, category);
-                pstmt.setString(5, selectedProduct.getName());
-
-                int affectedRows = pstmt.executeUpdate();
-                if (affectedRows > 0) {
-                    System.out.println("Product updated successfully");
-                }
+                pstmt.executeUpdate();
+                System.out.println("Product updated successfully.");
             }
-
-        } catch (NumberFormatException e) {
-            System.out.println("Invalid number format: " + e.getMessage());
-        } catch (SQLException e) {
-            System.out.println("Database error: " + e.getMessage());
+        } catch (SQLException | NumberFormatException e) {
+            System.out.println("Error updating product: " + e.getMessage());
         } finally {
             loadProductsFromDatabase();
-            clearFormFields();
+            onClearButton(null);
         }
     }
 
     @FXML
     public void onDeleteButton() {
         Product selectedProduct = productTable.getSelectionModel().getSelectedItem();
-        if (selectedProduct == null) {
-            System.out.println("Please select a product to delete");
-            return;
-        }
+        if (selectedProduct == null) return;
 
-        try {
-            String sql = "DELETE FROM products WHERE name = ?";
-
-            try (Connection conn = ConnectDB.getConnection();
-                 PreparedStatement pstmt = conn.prepareStatement(sql)) {
-
-                pstmt.setString(1, selectedProduct.getName());
-
-                int affectedRows = pstmt.executeUpdate();
-                if (affectedRows > 0) {
-                    System.out.println("Product deleted successfully");
-                }
+        try (Connection conn = ConnectDB.getInstance().getConnection()) {
+            String sql = "DELETE FROM products WHERE id = ?";
+            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+                pstmt.setInt(1, selectedProduct.getId());
+                pstmt.executeUpdate();
+                System.out.println("Product deleted successfully.");
             }
-
         } catch (SQLException e) {
-            System.out.println("Database error: " + e.getMessage());
+            System.out.println("Error deleting product: " + e.getMessage());
         } finally {
             loadProductsFromDatabase();
-            clearFormFields();
+            onClearButton(null);
         }
     }
 
@@ -305,26 +257,32 @@ public class ProductController {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/org/example/smartinvoicesystem/admin-view.fxml"));
             Parent root = loader.load();
-
             Stage stage = (Stage) ((Node) event.getSource()).getScene().getWindow();
-            Scene scene = new Scene(root);
-            stage.setScene(scene);
+            stage.setScene(new Scene(root));
             stage.show();
-
         } catch (IOException e) {
             e.printStackTrace();
         }
     }
-
-    private void clearFormFields() {
+    @FXML
+    public void onClearButton(ActionEvent event) {
         productNameField.clear();
         priceField.clear();
+        buyPriceField.clear();
         quantityField.clear();
+        taxField.clear();
+        discountField.clear();
         categoryField.clear();
+        addingDatePicker.setValue(null);
+        expireDatePicker.setValue(null);
 
-        // Reset button states
-        addButton.setDisable(false);
+        // Reset table selection and buttons
+        productTable.getSelectionModel().clearSelection();
         updateButton.setDisable(true);
         deleteButton.setDisable(true);
+        addButton.setDisable(false);
     }
+
+
 }
+

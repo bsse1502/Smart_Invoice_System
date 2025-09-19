@@ -5,19 +5,21 @@ import javafx.beans.property.*;
 public class Customer {
     private final IntegerProperty id;
     private final StringProperty name;
-    private final DoubleProperty cost;
+    private final StringProperty phone;
 
-    public Customer(int id, String name, double cost) {
+    public Customer(int id, String name, String phone) {
         this.id = new SimpleIntegerProperty(id);
         this.name = new SimpleStringProperty(name);
-        this.cost = new SimpleDoubleProperty(cost);
+        this.phone = new SimpleStringProperty(phone); // <-- corrected
     }
 
+    // Getters
     public int getId() { return id.get(); }
     public String getName() { return name.get(); }
-    public double getCost() { return cost.get(); }
+    public String getPhone() { return phone.get(); }
 
+    // Property methods (for TableView binding)
     public IntegerProperty idProperty() { return id; }
     public StringProperty nameProperty() { return name; }
-    public DoubleProperty costProperty() { return cost; }
+    public StringProperty phoneProperty() { return phone; }  // <-- corrected
 }

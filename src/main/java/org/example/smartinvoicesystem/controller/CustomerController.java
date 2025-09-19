@@ -1,6 +1,7 @@
 package org.example.smartinvoicesystem.controller;
 
 import database.ConnectDB;
+import eu.hansolo.fx.countries.tools.CLocation;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
@@ -15,6 +16,7 @@ import org.example.smartinvoicesystem.models.Customer;
 
 import java.io.IOException;
 import java.sql.*;
+import java.time.LocalDate;
 
 public class CustomerController {
 
@@ -25,12 +27,18 @@ public class CustomerController {
     @FXML
     private TableColumn<Customer, String> nameColumn;
     @FXML
-    private TableColumn<Customer, Double> costColumn;
+    private TableColumn<Customer, String> phoneColumn;
+    @FXML
+    private TableColumn<Customer, LocalDate> createInvoiceDateColumn;
+    @FXML
+    private TableColumn<Customer,Void> showInvoiceColumn;
+
+
 
     @FXML
     private TextField nameField;
     @FXML
-    private TextField costField;
+    private TextField phoneField;
 
     @FXML
     private TextField searchField;
@@ -44,30 +52,43 @@ public class CustomerController {
     @FXML
     private TableColumn<Customer, String> searchNameColumn;
     @FXML
-    private TableColumn<Customer, Double> searchCostColumn;
+    private TableColumn<Customer, String> searchPhoneColumn;
+    private TableColumn<Customer, LocalDate> searchCreateInvoiceDateColum;
+    private TableColumn<Customer, Void> searchShowInvoiceColumn;
 
     private ObservableList<Customer> customerList = FXCollections.observableArrayList();
     private ObservableList<Customer> searchResults = FXCollections.observableArrayList();
 
+
     @FXML
     public void initialize() {
+        // Main Customer Table
         idColumn.setCellValueFactory(cell -> cell.getValue().idProperty().asObject());
         nameColumn.setCellValueFactory(cell -> cell.getValue().nameProperty());
-        costColumn.setCellValueFactory(cell -> cell.getValue().costProperty().asObject());
+        phoneColumn.setCellValueFactory(cell -> cell.getValue().phoneProperty());
+//        createInvoiceDateColumn.setCellValueFactory(cell -> cell.getValue().createInvoiceDateProperty());
 
+        // Search Result Table
         searchIdColumn.setCellValueFactory(cell -> cell.getValue().idProperty().asObject());
         searchNameColumn.setCellValueFactory(cell -> cell.getValue().nameProperty());
-        searchCostColumn.setCellValueFactory(cell -> cell.getValue().costProperty().asObject());
+        searchPhoneColumn.setCellValueFactory(cell -> cell.getValue().phoneProperty());
+//        searchCreateInvoiceDateColum.setCellValueFactory(cell -> cell.getValue().createInvoiceDateProperty());
 
+        // Set Table Items
         customerTable.setItems(customerList);
         searchResultTable.setItems(searchResults);
 
+        // Add Show Invoice button column
+//        addButtonToShowInvoiceColumn(); // method for button column
+
+        // Load customers from DB
         loadCustomers();
     }
 
+
     private void loadCustomers() {
         customerList.clear();
-        try (Connection conn = ConnectDB.getConnection();
+        try (Connection conn = ConnectDB.getInstance().getConnection();
              Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery("SELECT id, name, phone FROM clients")) {
 
@@ -75,7 +96,7 @@ public class CustomerController {
                 customerList.add(new Customer(
                         rs.getInt("id"),
                         rs.getString("name"),
-                        parseDoubleSafe(rs.getString("phone"))  // Using phone as cost (mock value)
+                        rs.getString("phone")   // <-- phone is String now
                 ));
             }
         } catch (SQLException e) {
@@ -87,14 +108,14 @@ public class CustomerController {
     @FXML
     public void handleAddCustomer() {
         String name = nameField.getText();
-        String phone = costField.getText();  // costField used as phone input now
+        String phone = phoneField.getText();  // costField used as phone input now
 
         if (name.isEmpty() || phone.isEmpty()) {
             resultLabel.setText("Name and Phone are required.");
             return;
         }
 
-        try (Connection conn = ConnectDB.getConnection();
+        try (Connection conn = ConnectDB.getInstance().getConnection();
              PreparedStatement stmt = conn.prepareStatement("INSERT INTO clients (name, phone) VALUES (?, ?)")) {
 
             stmt.setString(1, name);
@@ -103,7 +124,7 @@ public class CustomerController {
 
             resultLabel.setText("Customer added successfully.");
             nameField.clear();
-            costField.clear();
+            phoneField.clear();
             loadCustomers();
 
         } catch (SQLException e) {
@@ -122,7 +143,7 @@ public class CustomerController {
             return;
         }
 
-        try (Connection conn = ConnectDB.getConnection();
+        try (Connection conn = ConnectDB.getInstance().getConnection();
              PreparedStatement stmt = conn.prepareStatement("SELECT id, name, phone FROM clients WHERE name LIKE ?")) {
 
             stmt.setString(1, "%" + searchText + "%");
@@ -132,7 +153,7 @@ public class CustomerController {
                 searchResults.add(new Customer(
                         rs.getInt("id"),
                         rs.getString("name"),
-                        parseDoubleSafe(rs.getString("phone")) // using phone as a mock numeric value
+                        rs.getString("phone") // using phone as a mock numeric value
                 ));
             }
 

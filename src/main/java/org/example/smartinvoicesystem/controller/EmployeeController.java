@@ -50,7 +50,7 @@ public class EmployeeController {
 
     private void loadEmployees() {
         employeeList.clear();
-        try (Connection conn = ConnectDB.getConnection();
+        try (Connection conn = ConnectDB.getInstance().getConnection();
              Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery("SELECT * FROM employees")) {
             while (rs.next()) {
@@ -73,7 +73,7 @@ public class EmployeeController {
         }
 
         String sql = "INSERT INTO employees (name, position) VALUES (?, ?)";
-        try (Connection conn = ConnectDB.getConnection();
+        try (Connection conn = ConnectDB.getInstance().getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setString(1, name);
             stmt.setString(2, position);
@@ -96,7 +96,7 @@ public class EmployeeController {
         }
 
         String sql = "DELETE FROM employees WHERE id = ?";
-        try (Connection conn = ConnectDB.getConnection();
+        try (Connection conn = ConnectDB.getInstance().getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, selected.getId());
             stmt.executeUpdate();
@@ -117,7 +117,7 @@ public class EmployeeController {
         }
 
         String sql = "SELECT * FROM employees WHERE name LIKE ?";
-        try (Connection conn = ConnectDB.getConnection();
+        try (Connection conn = ConnectDB.getInstance().getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setString(1, "%" + keyword + "%");
             ResultSet rs = stmt.executeQuery();
