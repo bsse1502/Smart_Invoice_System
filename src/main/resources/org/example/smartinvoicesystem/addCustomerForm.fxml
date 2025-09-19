@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<AnchorPane xmlns="http://javafx.com/javafx"
+            xmlns:fx="http://javafx.com/fxml"
+            fx:controller="org.example.smartinvoicesystem.controller.AddCustomerController"
+            prefHeight="400" prefWidth="600">
+
+    <children>
+        <VBox spacing="15" layoutX="150" layoutY="50">
+            <Label text="Add New Customer" style="-fx-font-size: 18px; -fx-font-weight: bold;" />
+
+            <!-- Mandatory Fields -->
+            <TextField fx:id="nameField" promptText="Name (required)" />
+            <TextField fx:id="phoneField" promptText="Phone (required)" />
+            <TextField fx:id="emailField" promptText="Email (required)" />
+
+            <!-- Optional Field -->
+            <TextField fx:id="addressField" promptText="Address (optional)" />
+
+            <!-- Buttons -->
+            <HBox spacing="10">
+                <Button text="Save" onAction="#handleSaveCustomer" />
+                <Button text="Cancel" onAction="#handleCancel" />
+            </HBox>
+
+            <!-- Status Label -->
+            <Label fx:id="resultLabel" style="-fx-text-fill: red;" />
+        </VBox>
+
+        <!-- Back Button -->
+        <Button layoutX="10" layoutY="10" text="← Back" onAction="#handleBack" />
+    </children>
+</AnchorPane>

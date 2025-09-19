@@ -84,10 +84,7 @@ public class CreateDatabaseTable {
             stmt.execute(createProductTable);
             stmt.execute(createInvoiceTable);
             stmt.execute(createInvoiceItemsTable);
-            stmt.execute(createEmployeeTable); // ✅ New employee table added
-
-
-                  // Date added
+            stmt.execute(createEmployeeTable);
 
             System.out.println("All tables created successfully.");
 

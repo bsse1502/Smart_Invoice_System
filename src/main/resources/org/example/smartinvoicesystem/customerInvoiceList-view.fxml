@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.*?>
+
+<AnchorPane xmlns="http://javafx.com/javafx/17.0.12"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="org.example.smartinvoicesystem.controller.CustomerInvoiceListView"
+            prefHeight="500.0" prefWidth="800.0">
+
+    <children>
+        <!-- Back Button (Top-Right) -->
+        <Button layoutX="700"
+                layoutY="10"
+                text="← Back"
+                onAction="#handleBack" />
+
+        <!-- Heading -->
+        <Label fx:id="headingLabel"
+               layoutX="20"
+               layoutY="10"
+               text="Hello, Customer Name"
+               style="-fx-font-size: 20px; -fx-font-weight: bold;" />
+
+        <!-- Invoice Table -->
+        <TableView fx:id="invoiceTable"
+                   layoutX="20"
+                   layoutY="50"
+                   prefWidth="760"
+                   prefHeight="400">
+            <columns>
+                <TableColumn fx:id="invoiceIdColumn" text="Invoice ID" prefWidth="80" />
+                <TableColumn fx:id="invoiceDateColumn" text="Date" prefWidth="120" />
+                <TableColumn fx:id="showPdfColumn" text="Show Invoice (PDF)" prefWidth="150" />
+                <TableColumn fx:id="downloadPdfColumn" text="Download PDF" prefWidth="150" />
+                <TableColumn fx:id="emailColumn" text="Email" prefWidth="150" />
+                <TableColumn fx:id="printColumn" text="Print" prefWidth="150" />
+            </columns>
+        </TableView>
+    </children>
+</AnchorPane>

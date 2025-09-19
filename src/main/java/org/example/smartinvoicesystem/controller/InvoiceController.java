@@ -1,6 +1,6 @@
 package org.example.smartinvoicesystem.controller;
 
-import com.lowagie.text.DocumentException;
+
 import javafx.beans.property.*;
 import javafx.collections.*;
 import javafx.event.ActionEvent;
@@ -8,15 +8,24 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.*;
 import javafx.scene.control.*;
+import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import database.ConnectDB;
+import org.example.smartinvoicesystem.models.Item;
 import org.example.smartinvoicesystem.models.draft.DraftManager;
 import org.example.smartinvoicesystem.models.draft.DraftMemento;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.sql.*;
 import java.time.LocalDate;
 import java.util.Optional;
+
+import com.itextpdf.text.Document;
+import com.itextpdf.text.DocumentException;
+import com.itextpdf.text.Paragraph;
+import com.itextpdf.text.pdf.PdfWriter;
 
 public class InvoiceController {
 
@@ -57,7 +66,7 @@ public class InvoiceController {
         dateField.setText(LocalDate.now().toString());
 
         loadComboBoxData("clients", clientIdField);
-        loadComboBoxData("users", userIdField);
+        loadComboBoxData("employees", userIdField);
         loadComboBoxData("products", productIdField);
     }
 
@@ -182,6 +191,7 @@ public class InvoiceController {
         }
     }
 
+
     @FXML
     private void handleAddItem() {
         String productIdStr = productIdField.getValue();
@@ -230,21 +240,52 @@ public class InvoiceController {
                 }
             }
 
-            // Add item to TableView
-            items.add(new Item(productId, quantity, price));
+            // Check if product already exists in items
+            boolean found = false;
+            for (Item item : items) {
+                if (item.getProductId() == productId) {
+                    // Update quantity and price
+                    item.setQuantity(item.getQuantity() + quantity);
+                    item.setUnitPrice(price); // optional: update price if needed
+                    found = true;
+                    break;
+                }
+            }
+
+            if (!found) {
+                // Add new item
+                items.add(new Item(productId, quantity, price));
+            }
+
+            // Refresh TableView to reflect changes
+            itemTable.refresh();
+
+            // Auto-save draft after adding/updating item
+            saveCurrentDraft();
 
             // Clear input fields
             productIdField.setValue(null);
             quantityField.clear();
             unitPriceField.clear();
 
-            statusLabel.setText("Product added to list.");
+            statusLabel.setText(found ? "Item updated in list and draft saved." : "Product added to list and draft saved.");
 
         } catch (SQLException e) {
             e.printStackTrace();
             statusLabel.setText("Database error while checking quantity.");
         }
     }
+
+    // Helper method to save current draft
+    private void saveCurrentDraft() {
+        ObservableList<DraftMemento.DraftItem> draftItems = FXCollections.observableArrayList();
+        for (Item i : items) {
+            draftItems.add(new DraftMemento.DraftItem(i.getProductId(), i.getQuantity(), i.getUnitPrice()));
+        }
+        draftSale.setItems(draftItems);
+        draftManager.save(draftSale.saveToMemento());
+    }
+
 
     @FXML
     private void handleCalculateTotal() {
@@ -364,10 +405,65 @@ public class InvoiceController {
         }
     }
 
-    // Placeholder methods
     private void downloadInvoice(int invoiceId) {
-        System.out.println("Downloading invoice with ID: " + invoiceId);
+        // 1️⃣ FileChooser দিয়ে Save location নেওয়া
+        FileChooser fileChooser = new FileChooser();
+        fileChooser.setTitle("Save Invoice PDF");
+        fileChooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PDF Files", "*.pdf"));
+
+        Stage stage = (Stage) totalField.getScene().getWindow(); // totalField হলো UI element
+        File file = fileChooser.showSaveDialog(stage);
+        if (file == null) {
+            System.out.println("User cancelled save dialog.");
+            return;
+        }
+
+        // 2️⃣ Document তৈরি ও write করা
+        Document document = new Document();
+        try {
+            PdfWriter.getInstance(document, new FileOutputStream(file));
+            document.open();
+
+            // 3️⃣ Static invoice content + optional fields from UI
+            String clientIdStr = clientIdField.getValue() != null ? clientIdField.getValue().toString() : "N/A";
+            String userIdStr = userIdField.getValue() != null ? userIdField.getValue().toString() : "N/A";
+            String totalStr = totalField.getText() != null ? totalField.getText() : "0";
+
+            document.add(new Paragraph("INVOICE"));
+            document.add(new Paragraph("-------------------------------"));
+            document.add(new Paragraph("Invoice ID: " + invoiceId));
+            document.add(new Paragraph("Date: " + (dateField.getText().isEmpty() ? "2025-09-19" : dateField.getText())));
+            document.add(new Paragraph("Client ID: " + clientIdStr));
+            document.add(new Paragraph("Employee ID: " + userIdStr));
+            document.add(new Paragraph("Total: $" + totalStr));
+            document.add(new Paragraph("Payment Status: " + (paymentStatusBox.getValue() != null ? paymentStatusBox.getValue() : "N/A")));
+            document.add(new Paragraph("-------------------------------"));
+            document.add(new Paragraph("Items:"));
+
+            if (!items.isEmpty()) {
+                for (Item item : items) {
+                    document.add(new Paragraph(
+                            "Product " + item.getProductId() + " | Qty: " + item.getQuantity() + " | Unit Price: $" + item.getUnitPrice()
+                    ));
+                }
+            } else {
+                // Static items if none added
+                document.add(new Paragraph("Product 1 | Qty: 2 | Unit Price: $20"));
+                document.add(new Paragraph("Product 2 | Qty: 3 | Unit Price: $20"));
+            }
+
+            document.add(new Paragraph("-------------------------------"));
+            document.add(new Paragraph("Thank you for your business!"));
+
+            System.out.println("Invoice saved to: " + file.getAbsolutePath());
+
+        } catch (DocumentException | IOException e) {
+            e.printStackTrace();
+        } finally {
+            if (document.isOpen()) document.close();
+        }
     }
+
 
     private void printInvoice(int invoiceId) {
         System.out.println("Printing invoice with ID: " + invoiceId);
@@ -378,36 +474,19 @@ public class InvoiceController {
     }
 
 
-
-
-    @FXML
-    private void handleSaveDraft() {
-        ObservableList<Item> tableItems = itemTable.getItems();
-        ObservableList<DraftMemento.DraftItem> draftItems = FXCollections.observableArrayList();
-
-        for (Item i : tableItems) {
-            draftItems.add(new DraftMemento.DraftItem(i.getProductId(), i.getQuantity(), i.getUnitPrice()));
-        }
-
-        draftSale.setItems(draftItems);
-        draftManager.save(draftSale.saveToMemento());
-        statusLabel.setText("Draft saved!");
-    }
-
     @FXML
     private void handleUndoDraft() {
-        DraftMemento memento = draftManager.undo();
-        if (memento != null) {
-            draftSale.restoreFromMemento(memento);
+        // Table থেকে selected items পাওয়া
+        ObservableList<Item> selectedItems = itemTable.getSelectionModel().getSelectedItems();
 
-            itemTable.getItems().clear();
-            for (DraftMemento.DraftItem di : draftSale.getItems()) {
-                itemTable.getItems().add(new Item(di.getProductId(), di.getQuantity(), di.getUnitPrice()));
-            }
-            statusLabel.setText("Draft restored!");
-        } else {
-            statusLabel.setText("No draft to undo!");
+        if (selectedItems == null || selectedItems.isEmpty()) {
+            statusLabel.setText("No item selected to remove!");
+            return;
         }
+        itemTable.getItems().removeAll(selectedItems);
+        items.removeAll(selectedItems);
+        saveCurrentDraft();
+        statusLabel.setText("Selected item(s) removed and draft updated!");
     }
 
     @FXML
@@ -423,25 +502,7 @@ public class InvoiceController {
         }
     }
 
-    public static class Item {
-        private final IntegerProperty productId;
-        private final IntegerProperty quantity;
-        private final DoubleProperty unitPrice;
 
-        public Item(int productId, int quantity, double unitPrice) {
-            this.productId = new SimpleIntegerProperty(productId);
-            this.quantity = new SimpleIntegerProperty(quantity);
-            this.unitPrice = new SimpleDoubleProperty(unitPrice);
-        }
-
-        public int getProductId() { return productId.get(); }
-        public int getQuantity() { return quantity.get(); }
-        public double getUnitPrice() { return unitPrice.get(); }
-
-        public IntegerProperty productIdProperty() { return productId; }
-        public IntegerProperty quantityProperty() { return quantity; }
-        public DoubleProperty unitPriceProperty() { return unitPrice; }
-    }
 
     // Utility method to check null or empty string
     private boolean isValidString(String s) {

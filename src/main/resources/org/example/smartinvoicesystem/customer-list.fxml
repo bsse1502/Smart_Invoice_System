@@ -10,47 +10,32 @@
         <!-- Back Button (Top-Right) -->
         <Button layoutX="660" layoutY="10" onAction="#handleBack" text="← Back" />
 
-        <!-- Title -->
+        <!-- Main Title -->
         <Label layoutX="280" layoutY="10" style="-fx-font-size: 20px;" text="Customer List" />
 
-        <!-- Client Table -->
-        <TableView fx:id="customerTable" layoutX="50" layoutY="50" prefHeight="200" prefWidth="650.0">
+        <!-- Practice / Preliminary Heading -->
+        <Label layoutX="50" layoutY="40" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #555;" text="Preliminary / Practice Section" />
+
+        <!-- Search & Action Buttons -->
+        <HBox layoutX="50" layoutY="70" spacing="10">
+            <TextField fx:id="searchField" promptText="Search by name" />
+            <Button onAction="#handleSearch" text="Search" />
+            <Button onAction="#handleReset" text="Reset" />
+            <Button onAction="#handleAddCustomer" text="Add Customer" />
+        </HBox>
+
+        <!-- Customer Table -->
+        <TableView fx:id="customerTable" layoutX="20.0" layoutY="110" prefHeight="250" prefWidth="642.0">
             <columns>
-                <TableColumn fx:id="idColumn" prefWidth="100" text="ID" />
-                <TableColumn fx:id="nameColumn" prefWidth="300" text="Name" />
-                <TableColumn fx:id="phoneColumn" prefWidth="250" text="Phone" />
-<!--                <TableColumn fx:id="createInvoiceDateColum" prefWidth="250" text="Create Invoice Date" />-->
-<!--                <TableColumn fx:id="showInvoiceColum" prefWidth="250" text="Show Invoice" />-->
+                <TableColumn fx:id="idColumn" prefWidth="40" text="ID" />
+                <TableColumn fx:id="nameColumn" prefWidth="120" text="Name" />
+                <TableColumn fx:id="phoneColumn" prefWidth="80" text="Phone" />
+                <TableColumn fx:id="emailColumn" prefWidth="150" text="Email" />
+                <TableColumn fx:id="addressColumn" prefWidth="150" text="Address" />
+                <TableColumn fx:id="showInvoiceColumn" prefWidth="100" text="Show Invoice List" />
             </columns>
         </TableView>
 
-        <!-- Add Client Section -->
-        <Label layoutX="50" layoutY="270" text="Name:" />
-        <TextField fx:id="nameField" layoutX="100" layoutY="265" prefWidth="200" />
-
-        <Label layoutX="320" layoutY="270" text="Phone:" />
-        <TextField fx:id="phoneField" layoutX="380" layoutY="265" prefWidth="200" />
-
-        <Button layoutX="600" layoutY="265" onAction="#handleAddCustomer" text="Add Client" />
-
-        <!-- Search Section -->
-        <TextField fx:id="searchField" layoutX="50" layoutY="310" prefWidth="400" promptText="Enter name to search" />
-        <Button layoutX="470" layoutY="310" onAction="#handleSearch" text="Search" />
-
-        <!-- Result Message -->
-        <Label fx:id="resultLabel" layoutX="50" layoutY="340" style="-fx-font-size: 14px;" textFill="red" />
-
-        <!-- Search Result Table -->
-        <TableView fx:id="searchResultTable" layoutX="50" layoutY="370" prefHeight="200" prefWidth="650">
-            <columns>
-                <TableColumn fx:id="searchIdColumn" prefWidth="100" text="ID" />
-                <TableColumn fx:id="searchNameColumn" prefWidth="300" text="Name" />
-                <TableColumn fx:id="searchPhoneColumn" prefWidth="250" text="Phone" />
-<!--                <TableColumn fx:id="searchCreateInvoiceDateColum" prefWidth="250" text="Create Invoice Date" />-->
-<!--                <TableColumn fx:id="searchShowInvoiceColumn" prefWidth="250" text="Show Invoice" />-->
-
-            </columns>
-        </TableView>
 
     </children>
 

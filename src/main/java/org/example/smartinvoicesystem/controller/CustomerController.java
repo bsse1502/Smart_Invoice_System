@@ -1,7 +1,6 @@
 package org.example.smartinvoicesystem.controller;
 
 import database.ConnectDB;
-import eu.hansolo.fx.countries.tools.CLocation;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
@@ -16,87 +15,52 @@ import org.example.smartinvoicesystem.models.Customer;
 
 import java.io.IOException;
 import java.sql.*;
-import java.time.LocalDate;
 
 public class CustomerController {
 
-    @FXML
-    private TableView<Customer> customerTable;
-    @FXML
-    private TableColumn<Customer, Integer> idColumn;
-    @FXML
-    private TableColumn<Customer, String> nameColumn;
-    @FXML
-    private TableColumn<Customer, String> phoneColumn;
-    @FXML
-    private TableColumn<Customer, LocalDate> createInvoiceDateColumn;
-    @FXML
-    private TableColumn<Customer,Void> showInvoiceColumn;
+    @FXML private TableView<Customer> customerTable;
+    @FXML private TableColumn<Customer, Integer> idColumn;
+    @FXML private TableColumn<Customer, String> nameColumn;
+    @FXML private TableColumn<Customer, String> phoneColumn;
+    @FXML private TableColumn<Customer, String> emailColumn;
+    @FXML private TableColumn<Customer, String> addressColumn;
+    @FXML private TableColumn<Customer, Void> showInvoiceColumn;
 
-
-
-    @FXML
-    private TextField nameField;
-    @FXML
-    private TextField phoneField;
-
-    @FXML
-    private TextField searchField;
-    @FXML
-    private Label resultLabel;
-
-    @FXML
-    private TableView<Customer> searchResultTable;
-    @FXML
-    private TableColumn<Customer, Integer> searchIdColumn;
-    @FXML
-    private TableColumn<Customer, String> searchNameColumn;
-    @FXML
-    private TableColumn<Customer, String> searchPhoneColumn;
-    private TableColumn<Customer, LocalDate> searchCreateInvoiceDateColum;
-    private TableColumn<Customer, Void> searchShowInvoiceColumn;
+    @FXML private TextField searchField;
+    @FXML private Label resultLabel;
 
     private ObservableList<Customer> customerList = FXCollections.observableArrayList();
-    private ObservableList<Customer> searchResults = FXCollections.observableArrayList();
-
 
     @FXML
     public void initialize() {
-        // Main Customer Table
+        // Set cell factories
         idColumn.setCellValueFactory(cell -> cell.getValue().idProperty().asObject());
         nameColumn.setCellValueFactory(cell -> cell.getValue().nameProperty());
         phoneColumn.setCellValueFactory(cell -> cell.getValue().phoneProperty());
-//        createInvoiceDateColumn.setCellValueFactory(cell -> cell.getValue().createInvoiceDateProperty());
+        emailColumn.setCellValueFactory(cell -> cell.getValue().emailProperty());
+        addressColumn.setCellValueFactory(cell -> cell.getValue().addressProperty());
 
-        // Search Result Table
-        searchIdColumn.setCellValueFactory(cell -> cell.getValue().idProperty().asObject());
-        searchNameColumn.setCellValueFactory(cell -> cell.getValue().nameProperty());
-        searchPhoneColumn.setCellValueFactory(cell -> cell.getValue().phoneProperty());
-//        searchCreateInvoiceDateColum.setCellValueFactory(cell -> cell.getValue().createInvoiceDateProperty());
+        // Add Show Invoice button
+        addShowInvoiceButton();
 
-        // Set Table Items
-        customerTable.setItems(customerList);
-        searchResultTable.setItems(searchResults);
-
-        // Add Show Invoice button column
-//        addButtonToShowInvoiceColumn(); // method for button column
-
-        // Load customers from DB
+        // Load all customers
         loadCustomers();
+        customerTable.setItems(customerList);
     }
-
 
     private void loadCustomers() {
         customerList.clear();
         try (Connection conn = ConnectDB.getInstance().getConnection();
              Statement stmt = conn.createStatement();
-             ResultSet rs = stmt.executeQuery("SELECT id, name, phone FROM clients")) {
+             ResultSet rs = stmt.executeQuery("SELECT id, name, phone, email, address FROM clients")) {
 
             while (rs.next()) {
                 customerList.add(new Customer(
                         rs.getInt("id"),
                         rs.getString("name"),
-                        rs.getString("phone")   // <-- phone is String now
+                        rs.getString("phone"),
+                        rs.getString("email"),
+                        rs.getString("address")
                 ));
             }
         } catch (SQLException e) {
@@ -106,60 +70,40 @@ public class CustomerController {
     }
 
     @FXML
-    public void handleAddCustomer() {
-        String name = nameField.getText();
-        String phone = phoneField.getText();  // costField used as phone input now
+    private void handleSearch() {
+        String keyword = searchField.getText().trim();
 
-        if (name.isEmpty() || phone.isEmpty()) {
-            resultLabel.setText("Name and Phone are required.");
-            return;
-        }
-
-        try (Connection conn = ConnectDB.getInstance().getConnection();
-             PreparedStatement stmt = conn.prepareStatement("INSERT INTO clients (name, phone) VALUES (?, ?)")) {
-
-            stmt.setString(1, name);
-            stmt.setString(2, phone);
-            stmt.executeUpdate();
-
-            resultLabel.setText("Customer added successfully.");
-            nameField.clear();
-            phoneField.clear();
-            loadCustomers();
-
-        } catch (SQLException e) {
-            resultLabel.setText("Error adding customer.");
-            e.printStackTrace();
-        }
-    }
-
-    @FXML
-    public void handleSearch() {
-        String searchText = searchField.getText().trim();
-        searchResults.clear();
-
-        if (searchText.isEmpty()) {
+        if (keyword.isEmpty()) {
             resultLabel.setText("Enter a name to search.");
             return;
         }
 
-        try (Connection conn = ConnectDB.getInstance().getConnection();
-             PreparedStatement stmt = conn.prepareStatement("SELECT id, name, phone FROM clients WHERE name LIKE ?")) {
+        ObservableList<Customer> searchResults = FXCollections.observableArrayList();
 
-            stmt.setString(1, "%" + searchText + "%");
+        try (Connection conn = ConnectDB.getInstance().getConnection();
+             PreparedStatement stmt = conn.prepareStatement(
+                     "SELECT id, name, phone, email, address FROM clients WHERE name LIKE ?")) {
+
+            stmt.setString(1, "%" + keyword + "%");
             ResultSet rs = stmt.executeQuery();
 
             while (rs.next()) {
                 searchResults.add(new Customer(
                         rs.getInt("id"),
                         rs.getString("name"),
-                        rs.getString("phone") // using phone as a mock numeric value
+                        rs.getString("phone"),
+                        rs.getString("email"),
+                        rs.getString("address")
                 ));
             }
 
-            resultLabel.setText(searchResults.isEmpty()
-                    ? "No customer found."
-                    : searchResults.size() + " customer(s) found.");
+            if (searchResults.isEmpty()) {
+                resultLabel.setText("No customer found.");
+            } else {
+                resultLabel.setText(searchResults.size() + " customer(s) found.");
+            }
+
+            customerTable.setItems(searchResults);
 
         } catch (SQLException e) {
             resultLabel.setText("Search error.");
@@ -167,27 +111,96 @@ public class CustomerController {
         }
     }
 
-    // Helper: If phone isn't numeric, set 0
-    private double parseDoubleSafe(String value) {
+    // Add button column for "Show Invoice"
+    private void addShowInvoiceButton() {
+        showInvoiceColumn.setCellFactory(col -> new TableCell<>() {
+            private final Button btn = new Button("Show");
+
+            {
+                btn.setOnAction(event -> {
+                    Customer customer = getTableView().getItems().get(getIndex());
+                    try {
+                        // Load the CustomerInvoiceListView FXML
+                        FXMLLoader loader = new FXMLLoader(
+                                getClass().getResource("/org/example/smartinvoicesystem/customerInvoiceList-view.fxml")
+                        );
+
+                        Parent root = loader.load();
+
+                        // Pass the selected customer and clientId to the controller
+                        CustomerInvoiceListView controller = loader.getController();
+                        controller.setCustomer(customer.getId(), customer.getName()); // ✅ correct
+// now passing both arguments
+
+                        // Show the new scene
+                        Stage stage = (Stage) ((Node) event.getSource()).getScene().getWindow();
+                        Scene scene = new Scene(root);
+                        stage.setScene(scene);
+                        stage.setTitle("Invoices of " + customer.getName());
+                        stage.centerOnScreen();
+                        stage.show();
+
+                    } catch (IOException e) {
+                        e.printStackTrace();
+                        System.err.println("Error loading CustomerInvoiceListView.fxml: " + e.getMessage());
+                    }
+                });
+            }
+
+            @Override
+            protected void updateItem(Void item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty) {
+                    setGraphic(null);
+                } else {
+                    setGraphic(btn);
+                }
+            }
+        });
+    }
+
+
+
+
+    @FXML
+    private void handleReset() {
+        searchField.clear();
+        resultLabel.setText("");
+        customerTable.setItems(customerList); // Restore initial table
+    }
+
+    @FXML
+    private void handleAddCustomer(ActionEvent event) {
         try {
-            return Double.parseDouble(value);
-        } catch (NumberFormatException e) {
-            return 0.0;
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/org/example/smartinvoicesystem/addCustomerForm.fxml"));
+            Parent root = loader.load();
+
+            Scene scene = new Scene(root, 800, 600);
+            Stage stage = (Stage) ((Node) event.getSource()).getScene().getWindow();
+            stage.setTitle("Add Customer");
+            stage.setScene(scene);
+            stage.centerOnScreen();
+            stage.setResizable(false);
+            stage.show();
+
+        } catch (IOException e) {
+            e.printStackTrace();
+            System.err.println("Error loading addCustomerForm.fxml: " + e.getMessage());
         }
     }
 
-    public void handleBack(ActionEvent event) {
+    @FXML
+    private void handleBack(ActionEvent event) {
         try {
-            FXMLLoader loader = new FXMLLoader(getClass().getResource("/org/example/smartinvoicesystem/admin-view.fxml")); // change path to your previous scene
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/org/example/smartinvoicesystem/admin-view.fxml"));
             Parent root = loader.load();
+
             Stage stage = (Stage) ((Node) event.getSource()).getScene().getWindow();
-            Scene scene = new Scene(root);
-            stage.setScene(scene);
+            stage.setScene(new Scene(root));
             stage.show();
 
         } catch (IOException e) {
             e.printStackTrace();
         }
     }
-
 }
