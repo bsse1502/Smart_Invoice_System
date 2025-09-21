@@ -125,8 +125,6 @@ public class AdminController implements Initializable {
         topBuyersTable.setItems(buyerList);
     }
 
-    // Navigation methods
-
     public void handleOnActionButton(ActionEvent event) {
         loadScene(event, "product-view.fxml", "Smart Invoice - Products");
     }
@@ -156,17 +154,14 @@ public class AdminController implements Initializable {
             Stage stage = (Stage) ((Node) event.getSource()).getScene().getWindow();
             stage.setTitle(title);
             stage.setScene(scene);
-            stage.centerOnScreen();   // optional: center window
-            stage.setResizable(true); // optional: allow resizing
+            stage.centerOnScreen();
+            stage.setResizable(true);
             stage.show();
         } catch (IOException e) {
             System.err.println("Error loading " + fxmlFile + ": " + e.getMessage());
             e.printStackTrace();
         }
     }
-
-    // Helper classes for table data
-
     public static class TopProduct {
         private final String name;
         private final int stock;

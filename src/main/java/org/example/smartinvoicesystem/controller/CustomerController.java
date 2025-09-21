@@ -124,14 +124,10 @@ public class CustomerController {
                         FXMLLoader loader = new FXMLLoader(
                                 getClass().getResource("/org/example/smartinvoicesystem/customerInvoiceList-view.fxml")
                         );
-
                         Parent root = loader.load();
-
                         // Pass the selected customer and clientId to the controller
                         CustomerInvoiceListView controller = loader.getController();
-                        controller.setCustomer(customer.getId(), customer.getName()); // ✅ correct
-// now passing both arguments
-
+                        controller.setCustomer(customer.getId(), customer.getName());
                         // Show the new scene
                         Stage stage = (Stage) ((Node) event.getSource()).getScene().getWindow();
                         Scene scene = new Scene(root);
@@ -158,9 +154,6 @@ public class CustomerController {
             }
         });
     }
-
-
-
 
     @FXML
     private void handleReset() {

@@ -1,7 +1,5 @@
 package org.example.smartinvoicesystem.controller;
 
-
-import javafx.beans.property.*;
 import javafx.collections.*;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
@@ -14,18 +12,16 @@ import database.ConnectDB;
 import org.example.smartinvoicesystem.models.Item;
 import org.example.smartinvoicesystem.models.draft.DraftManager;
 import org.example.smartinvoicesystem.models.draft.DraftMemento;
+import org.example.smartinvoicesystem.models.reportGenerate.InvoiceData;
+import org.example.smartinvoicesystem.models.reportGenerate.InvoiceReport;
+import org.example.smartinvoicesystem.models.reportGenerate.PdfReportGenerator;
+import org.example.smartinvoicesystem.models.reportGenerate.ReportGenerator;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.sql.*;
 import java.time.LocalDate;
 import java.util.Optional;
-
-import com.itextpdf.text.Document;
-import com.itextpdf.text.DocumentException;
-import com.itextpdf.text.Paragraph;
-import com.itextpdf.text.pdf.PdfWriter;
 
 public class InvoiceController {
 
@@ -256,20 +252,15 @@ public class InvoiceController {
                 // Add new item
                 items.add(new Item(productId, quantity, price));
             }
-
             // Refresh TableView to reflect changes
             itemTable.refresh();
-
             // Auto-save draft after adding/updating item
             saveCurrentDraft();
-
             // Clear input fields
             productIdField.setValue(null);
             quantityField.clear();
             unitPriceField.clear();
-
             statusLabel.setText(found ? "Item updated in list and draft saved." : "Product added to list and draft saved.");
-
         } catch (SQLException e) {
             e.printStackTrace();
             statusLabel.setText("Database error while checking quantity.");
@@ -406,61 +397,35 @@ public class InvoiceController {
     }
 
     private void downloadInvoice(int invoiceId) {
-        // 1️⃣ FileChooser দিয়ে Save location নেওয়া
         FileChooser fileChooser = new FileChooser();
         fileChooser.setTitle("Save Invoice PDF");
         fileChooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PDF Files", "*.pdf"));
 
-        Stage stage = (Stage) totalField.getScene().getWindow(); // totalField হলো UI element
+        Stage stage = (Stage) totalField.getScene().getWindow();
         File file = fileChooser.showSaveDialog(stage);
         if (file == null) {
             System.out.println("User cancelled save dialog.");
             return;
         }
 
-        // 2️⃣ Document তৈরি ও write করা
-        Document document = new Document();
+        // Build invoice data object
+        String clientIdStr = clientIdField.getValue() != null ? clientIdField.getValue().toString() : "N/A";
+        String userIdStr = userIdField.getValue() != null ? userIdField.getValue().toString() : "N/A";
+        String totalStr = totalField.getText() != null ? totalField.getText() : "0";
+        String dateStr = dateField.getText().isEmpty() ? "2025-09-19" : dateField.getText();
+        String paymentStatus = paymentStatusBox.getValue() != null ? paymentStatusBox.getValue().toString() : "N/A";
+
+        InvoiceData invoice = new InvoiceData(invoiceId, dateStr, clientIdStr, userIdStr, totalStr, paymentStatus, items);
+
+        // Use Bridge Pattern
+        ReportGenerator generator = new PdfReportGenerator();
+        InvoiceReport report = new InvoiceReport(generator);
+
         try {
-            PdfWriter.getInstance(document, new FileOutputStream(file));
-            document.open();
-
-            // 3️⃣ Static invoice content + optional fields from UI
-            String clientIdStr = clientIdField.getValue() != null ? clientIdField.getValue().toString() : "N/A";
-            String userIdStr = userIdField.getValue() != null ? userIdField.getValue().toString() : "N/A";
-            String totalStr = totalField.getText() != null ? totalField.getText() : "0";
-
-            document.add(new Paragraph("INVOICE"));
-            document.add(new Paragraph("-------------------------------"));
-            document.add(new Paragraph("Invoice ID: " + invoiceId));
-            document.add(new Paragraph("Date: " + (dateField.getText().isEmpty() ? "2025-09-19" : dateField.getText())));
-            document.add(new Paragraph("Client ID: " + clientIdStr));
-            document.add(new Paragraph("Employee ID: " + userIdStr));
-            document.add(new Paragraph("Total: $" + totalStr));
-            document.add(new Paragraph("Payment Status: " + (paymentStatusBox.getValue() != null ? paymentStatusBox.getValue() : "N/A")));
-            document.add(new Paragraph("-------------------------------"));
-            document.add(new Paragraph("Items:"));
-
-            if (!items.isEmpty()) {
-                for (Item item : items) {
-                    document.add(new Paragraph(
-                            "Product " + item.getProductId() + " | Qty: " + item.getQuantity() + " | Unit Price: $" + item.getUnitPrice()
-                    ));
-                }
-            } else {
-                // Static items if none added
-                document.add(new Paragraph("Product 1 | Qty: 2 | Unit Price: $20"));
-                document.add(new Paragraph("Product 2 | Qty: 3 | Unit Price: $20"));
-            }
-
-            document.add(new Paragraph("-------------------------------"));
-            document.add(new Paragraph("Thank you for your business!"));
-
+            report.export(invoice, file);
             System.out.println("Invoice saved to: " + file.getAbsolutePath());
-
-        } catch (DocumentException | IOException e) {
+        } catch (Exception e) {
             e.printStackTrace();
-        } finally {
-            if (document.isOpen()) document.close();
         }
     }
 
@@ -476,7 +441,6 @@ public class InvoiceController {
 
     @FXML
     private void handleUndoDraft() {
-        // Table থেকে selected items পাওয়া
         ObservableList<Item> selectedItems = itemTable.getSelectionModel().getSelectedItems();
 
         if (selectedItems == null || selectedItems.isEmpty()) {

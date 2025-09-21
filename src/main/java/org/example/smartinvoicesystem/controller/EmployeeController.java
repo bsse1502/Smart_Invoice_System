@@ -44,7 +44,6 @@ public class EmployeeController {
         searchIdColumn.setCellValueFactory(cell -> cell.getValue().idProperty().asObject());
         searchNameColumn.setCellValueFactory(cell -> cell.getValue().nameProperty());
         searchPositionColumn.setCellValueFactory(cell -> cell.getValue().positionProperty());
-
         // Load all employees initially
         loadEmployees();
     }

@@ -85,24 +85,6 @@ public class CustomerInvoiceListView {
             System.err.println("Failed to load invoices from DB.");
         }
     }
-
-//    private void addButtonToColumn(TableColumn<Invoice, Void> column, String buttonText, InvoiceAction action) {
-//        column.setCellFactory(col -> new TableCell<>() {
-//            private final Button btn = new Button(buttonText);
-//            {
-//                btn.setOnAction(event -> {
-//                    Invoice invoice = getTableView().getItems().get(getIndex());
-//                    action.execute(invoice);
-//                });
-//            }
-//
-//            @Override
-//            protected void updateItem(Void item, boolean empty) {
-//                super.updateItem(item, empty);
-//                setGraphic(empty ? null : btn);
-//            }
-//        });
-//    }
 private <T> void addButtonToColumn(TableColumn<T, Void> column, String buttonText, Consumer<T> action) {
     column.setCellFactory(col -> new TableCell<>() {
         private final Button btn = new Button(buttonText);

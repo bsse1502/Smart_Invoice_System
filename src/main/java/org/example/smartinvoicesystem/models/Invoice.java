@@ -39,3 +39,4 @@ public class Invoice {
         this.date.set(date);
     }
 }
+

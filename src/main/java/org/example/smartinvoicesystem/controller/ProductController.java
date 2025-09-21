@@ -13,6 +13,8 @@ import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.stage.Stage;
 import org.example.smartinvoicesystem.models.Product;
+import org.example.smartinvoicesystem.models.alert.ProductAlert;
+import org.example.smartinvoicesystem.models.alert.ProductAlertObserver;
 
 import java.io.IOException;
 import java.sql.*;
@@ -112,7 +114,24 @@ public class ProductController {
                 String expireDateStr = rs.getString("expire_date");
                 LocalDate expireDate = (expireDateStr != null) ? LocalDate.parse(expireDateStr) : null;
 
-                productList.add(new Product(id, name, price, buyPrice, quantity, tax, discount, category, addingDate, expireDate));
+                Product product = new Product(id, name, price, buyPrice, quantity, tax, discount, category, addingDate, expireDate);
+                productList.add(product);
+
+                ProductAlert productAlert = new ProductAlert(id, name, price, buyPrice, quantity, tax, discount, category, addingDate, expireDate);
+
+                productAlert.addObserver((prod, message) -> {
+                    // Console log
+                    System.out.println("⚠️ ALERT for " + prod.getName() + ": " + message);
+
+                    // JavaFX Alert (UI popup)
+                    javafx.application.Platform.runLater(() -> {
+                        Alert alert = new Alert(Alert.AlertType.WARNING);
+                        alert.setTitle("Product Alert");
+                        alert.setHeaderText("Attention: " + prod.getName());
+                        alert.setContentText(message);
+                        alert.showAndWait();
+                    });
+                });
             }
 
             productTable.setItems(productList);
@@ -121,6 +140,9 @@ public class ProductController {
             System.out.println("Error loading products: " + e.getMessage());
         }
     }
+
+
+
 
     @FXML
     public void onAddButton() {
